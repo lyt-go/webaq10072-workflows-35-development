@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { receivingDesks } from '@/handover/ledger'
+import { receivingDesks, handoverTitle } from '@/handover/ledger'
 import { useLedger } from '@/handover/useLedger'
 
 const { ledger, error } = useLedger()
@@ -9,7 +9,7 @@ const events = computed(() => ledger.value.events.filter(r => filter.value === '
 const labels = computed(() => new Map([
   ...ledger.value.checks.map(r => [r.id, r.title] as const),
   ...ledger.value.materials.map(r => [r.id, r.title] as const),
-  ...ledger.value.handovers.map(r => [r.id, ledger.value.materials.find(m => m.id === r.materialId)?.title ?? '归档材料'] as const),
+  ...ledger.value.handovers.map(r => [r.id, handoverTitle(ledger.value, r)] as const),
 ]))
 </script>
 

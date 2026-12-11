@@ -1,12 +1,3 @@
-const allowed = new Set(['P', 'EM', 'STRONG', 'BR']);
-function copyContent(node) {
-  if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
-  const result = allowed.has(node.nodeName) ? document.createElement(node.nodeName.toLowerCase()) : document.createDocumentFragment();
-  for (const child of node.childNodes) result.append(copyContent(child));
-  return result;
-}
-export function renderBulletin(article, text) {
-  const input = document.createElement('template');
-  input.innerHTML = text;
-  article.replaceChildren(copyContent(input.content));
-}
+// 兼容旧入口：净化与渲染逻辑已迁移到 src/bulletin/sanitize.ts。
+// 公开正文只保留段落、加粗、换行和强调；span、title 属性与表格结构都会被剔除。
+export { renderBulletin, sanitizeBulletinHtml } from '/src/bulletin/sanitize.ts'

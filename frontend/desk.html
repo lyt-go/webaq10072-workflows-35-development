@@ -1,3 +1,88 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>现场简报编辑台</title></head>
-<body><nav><a href="/">返回工作台</a></nav><main><h1>现场简报编辑台</h1><label>简报正文<textarea id="draft"></textarea></label><button id="save">保存简报</button><article id="published" aria-label="已发布简报"></article></main><script type="module" src="./desk.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>现场简报编辑台</title>
+  <link rel="stylesheet" href="/src/styles/global.css">
+  <style>
+    main { max-width: 980px; margin: 0 auto; padding: 24px 18px; }
+    .bulletin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 820px) { .bulletin-grid { grid-template-columns: 1fr; } }
+    .panel { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .panel h2 { font-size: 18px; margin: 0 0 10px; }
+    .field-stack { display: grid; gap: 8px; margin: 10px 0; }
+    .entry-pick { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+    .preview { min-height: 80px; border: 1px dashed var(--border); border-radius: 8px; padding: 10px; background: #fafcfb; }
+    .preview p { margin: 0 0 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .dispatch-row, .return-row p { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    #editor-status { min-height: 1.4em; font-size: 13px; }
+    .ok-text { color: #1b5e21; }
+    nav a { color: var(--brand); }
+    textarea { width: 100%; }
+  </style>
+</head>
+<body>
+  <nav style="padding:12px 18px"><a href="/">返回工作台</a></nav>
+  <main>
+    <h1>现场简报编辑台</h1>
+    <p id="editor-status" role="status" aria-live="polite"></p>
+
+    <div class="bulletin-grid">
+      <section class="panel" aria-label="样张与草稿">
+        <h2>样张导入与填写</h2>
+        <label class="field-stack">选择本地 HTML 样张
+          <input id="template-file" type="file" accept=".html,.htm,text/html" data-testid="template-file">
+        </label>
+        <p id="template-info" class="page-desc"></p>
+
+        <div id="entries-box" hidden>
+          <h3>样张表格中的班次入口</h3>
+          <p class="page-desc">表格结构不进入成品；勾选后把对应行整理成各自明确的段落。不勾选则保留旧通知，等待修正版样张。</p>
+          <div id="entries-list" class="field-stack"></div>
+        </div>
+
+        <div id="fields-box" class="field-stack"></div>
+
+        <label class="field-stack">简报标题
+          <input id="bulletin-title" maxlength="80" data-testid="bulletin-title">
+        </label>
+
+        <label class="field-stack">简报正文（草稿）
+          <textarea id="draft" rows="8" maxlength="60000" data-testid="bulletin-draft"></textarea>
+        </label>
+
+        <h3>草稿预览（未正式保存，不进入公开区）</h3>
+        <div id="draft-preview" class="preview" data-testid="draft-preview"></div>
+
+        <div class="actions">
+          <button id="save-draft" class="btn" type="button">暂存草稿</button>
+          <button id="publish" class="btn primary" type="button" data-testid="publish-bulletin">正式保存并发布</button>
+          <button id="abandon-template" class="btn" type="button">不采用此样张（保留旧通知）</button>
+          <button id="new-draft" class="btn" type="button">新建草稿</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="公开区与送交">
+        <h2>公开区</h2>
+        <p id="published-meta" class="page-desc"></p>
+        <article id="published" class="preview" aria-label="已发布简报" data-testid="published-bulletin"></article>
+
+        <div id="dispatch-box" hidden>
+          <h3>按班次送交入口指引</h3>
+          <p class="page-desc">每个班次只收到自己的轮次、入口和共同集合地点，不会收到整份简报。</p>
+          <div id="dispatch-list" class="field-stack" data-testid="dispatch-list"></div>
+        </div>
+
+        <div id="returns-box" hidden>
+          <h3>退回待修订</h3>
+          <p class="page-desc">从退回记录打开本次发布所用原样张的待修订稿。</p>
+          <div id="returns-list" class="field-stack" data-testid="returns-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./desk.js"></script>
+</body>
+</html>

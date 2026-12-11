@@ -9,7 +9,8 @@ export type Desk = typeof receivingDesks[number]
 type Source = { module: string; row: number; title: string; state: string }
 type Material = { id: string; title: string; kind: MaterialKind; revisions: Revision[] }
 type Revision = { number: number; body: string; createdAt: string; state: '草稿' | '已核发' | '已撤回'; source?: Source }
-type Handover = { id: string; materialId: string; revision: number; desk: Desk; state: '待领取' | '已领取' | '已办结' | '已退回'; createdAt: string; receipt?: Receipt }
+type Handover = { id: string; materialId: string; revision: number; desk: Desk; state: '待领取' | '已领取' | '已办结' | '已退回'; createdAt: string; receipt?: Receipt; guidance?: BulletinGuidance }
+export type BulletinGuidance = { kind: 'bulletin-guidance'; bulletinId: string; version: number; title: string; shift: Desk; entrance: string; assemblyPoint: string; body: string; returnReason?: string; returnedAt?: string }
 type Receipt = { materialTitle: string; body: string; kind: MaterialKind; revision: number; source?: Source; receivedAt: string; resolution?: string }
 type Event = { id: string; at: string; action: string; target: string; desk?: Desk }
 export type ReceiptCheck = { id: string; title: string; revision: number; result: '相符' | '有出入'; note: string; checkedAt: string }
@@ -116,10 +117,50 @@ export function dispatchMaterial(key: string, number: number, desk: Desk) {
   })
 }
 
+// 现场简报按班次送交入口指引：每个班次只收到自己的轮次、入口和共同集合地点，
+// 不能把整份简报当作两班各自的办理正文。
+export function dispatchBulletinGuidance(input: Omit<BulletinGuidance, 'kind'>) {
+  if (!receivingDesks.includes(input.shift)) throw new Error('接班席无效')
+  const body = input.body.trim()
+  if (!body || body.length > 60000) throw new Error('指引正文须为 1 至 60000 字符')
+  return update(ledger => {
+    const transfer: Handover = {
+      id: id(),
+      materialId: `bulletin:${input.bulletinId}`,
+      revision: input.version,
+      desk: input.shift,
+      state: '待领取',
+      createdAt: now(),
+      guidance: { ...input, kind: 'bulletin-guidance' },
+    }
+    ledger.handovers.push(transfer)
+    append(ledger, '送交入口指引', transfer.id, input.shift)
+    return transfer.id
+  })
+}
+
+export function listBulletinReturns(ledger: Ledger) {
+  return ledger.handovers
+    .filter(item => item.guidance?.kind === 'bulletin-guidance' && item.state === '已退回' && item.guidance.returnReason)
+    .map(item => ({ handoverId: item.id, guidance: item.guidance as BulletinGuidance }))
+}
+
+export function handoverTitle(ledger: Ledger, item: Handover): string {
+  if (item.guidance?.kind === 'bulletin-guidance') return item.guidance.title
+  return ledger.materials.find(r => r.id === item.materialId)?.title ?? '已归档材料'
+}
+
 export function receiveHandover(key: string) {
   return update(ledger => {
     const handover = handoverAt(ledger, key)
     if (handover.state !== '待领取') throw new Error('此交接已经受理')
+    if (handover.guidance?.kind === 'bulletin-guidance') {
+      handover.receipt = { materialTitle: handover.guidance.title, body: handover.guidance.body,
+        revision: handover.guidance.version, kind: '简报正文', receivedAt: now() }
+      handover.state = '已领取'
+      append(ledger, '领取入口指引', key, handover.desk)
+      return
+    }
     const material = materialAt(ledger, handover.materialId)
     const revision = revisionAt(material, handover.revision)
     if (revision.state !== '已核发') throw new Error('材料已失去领取资格')
@@ -138,6 +179,10 @@ export function resolveHandover(key: string, next: '已办结' | '已退回', ex
     if (handover.state !== '已领取' || !handover.receipt) throw new Error('只有已领取的交接可以办结或退回')
     handover.state = next
     handover.receipt.resolution = reason
+    if (next === '已退回' && handover.guidance?.kind === 'bulletin-guidance') {
+      handover.guidance.returnReason = reason
+      handover.guidance.returnedAt = now()
+    }
     append(ledger, next === '已办结' ? '办结交接' : '退回交接', key, handover.desk)
   })
 }

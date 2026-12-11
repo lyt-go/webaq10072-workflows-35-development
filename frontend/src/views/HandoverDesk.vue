@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { internalReceipt, receivingDesks, receiveHandover, resolveHandover, type Desk } from '@/handover/ledger'
+import { internalReceipt, receivingDesks, receiveHandover, resolveHandover, handoverTitle, type Desk } from '@/handover/ledger'
 import { useLedger } from '@/handover/useLedger'
 
 const { ledger, notice, error, run } = useLedger()
@@ -9,7 +9,10 @@ const selected = ref('')
 const explanation = ref('')
 const transfers = computed(() => ledger.value.handovers.filter(r => r.desk === desk.value))
 const active = computed(() => transfers.value.find(r => r.id === selected.value))
-const title = (key: string) => ledger.value.materials.find(r => r.id === key)?.title ?? '已归档材料'
+const title = (key: string) => {
+  const item = ledger.value.handovers.find(r => r.id === key)
+  return item ? handoverTitle(ledger.value, item) : '已归档材料'
+}
 
 function resolve(next: '已办结' | '已退回') {
   if (run(() => { resolveHandover(selected.value, next, explanation.value); return true }, '办理结果已登记')) explanation.value = ''
@@ -27,17 +30,18 @@ async function exportReceipt() {
     <label>值守席 <select v-model="desk" @change="selected = ''; explanation = ''"><option v-for="name in receivingDesks" :key="name">{{ name }}</option></select></label>
     <ul class="handover-list">
       <li v-for="item in transfers" :key="item.id">
-        <button class="btn" @click="selected = item.id; explanation = ''">{{ title(item.materialId) }} · 第 {{ item.revision }} 版</button>
+        <button class="btn" @click="selected = item.id; explanation = ''">{{ title(item.id) }} · 第 {{ item.revision }} 版<span v-if="item.guidance"> · {{ item.guidance.shift }}入口指引</span></button>
         <span>{{ item.state }}</span>
       </li>
       <li v-if="!transfers.length">这个席位暂无交接</li>
     </ul>
     <section v-if="active" class="handover-card" aria-label="本次交接">
-      <h3>{{ title(active.materialId) }} · {{ active.state }}</h3>
+      <h3>{{ title(active.id) }} · {{ active.state }}<template v-if="active.guidance"> · {{ active.guidance.shift }}入口指引</template></h3>
       <button v-if="active.state === '待领取'" class="btn primary" @click="run(() => receiveHandover(selected), '已领取材料')">领取材料</button>
       <template v-if="active.receipt">
         <h4>第 {{ active.receipt.revision }} 版实收正文</h4>
         <p class="handover-body">{{ active.receipt.body }}</p>
+        <p v-if="active.guidance">轮次 {{ active.guidance.shift }} · 入口 {{ active.guidance.entrance }} · 集合地点 {{ active.guidance.assemblyPoint }}</p>
         <p v-if="active.receipt.source">来源 {{ active.receipt.source.title }} · {{ active.receipt.source.state }}</p>
         <p v-if="active.receipt.resolution">办理说明 {{ active.receipt.resolution }}</p>
         <button class="btn" @click="exportReceipt">下载内部回执</button>
